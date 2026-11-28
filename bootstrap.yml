@@ -3,10 +3,10 @@
 # One-time setup: creates the dedicated "ansible" user that yay.yml
 # becomes into for its yay task.
 #
-# Run once with: ansible-playbook bootstrap.yml -K
+# Run once with: ansible-playbook -K bootstrap.yml [-e target=steam]
 
 - name: Bootstrap ansible user for yay automation
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   become: true
   tasks:
     - name: Create ansible user

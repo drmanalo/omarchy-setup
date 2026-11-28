@@ -6,7 +6,7 @@
 # Run with: ansible-playbook kafka.yml -K
 
 - name: Native Kafka (KRaft, single node)
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   vars:
     kafka_config_dir: "{{ ansible_facts['env']['HOME'] }}/.config/kafka"
     kafka_data_dir: "{{ ansible_facts['env']['HOME'] }}/.local/share/kafka-data"

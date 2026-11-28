@@ -4,7 +4,7 @@
 # The install task runs as the dedicated "ansible" user.
 
 - name: Install packages via yay
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   vars:
     packages:
       - firefox

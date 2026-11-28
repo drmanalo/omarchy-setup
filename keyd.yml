@@ -1,6 +1,6 @@
 ---
 - name: Install and configure keyd
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   become: true
   tasks:
     - name: Install keyd
@@ -34,7 +34,7 @@
         state: restarted
 
 - name: Install bash autosuggestions
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   tasks:
     - name: Install blesh
       become: true

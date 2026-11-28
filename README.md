@@ -113,3 +113,21 @@ workers=0
 selection-target=clipboard
 ```
 
+
+## Steam machine (Minisforum UM790 Pro)
+
+`steam.yml` turns an Omarchy install into a dual-purpose dev box and Steam console. Run it **only on a machine with AMD GPU**.
+
+Manual steps first (not automated):
+
+- Update the BIOS and set the UMA frame buffer to 4-8 GB.
+- Install Omarchy, then run `ansible-playbook -K bootstrap.yml -e target=<host>` once.
+- Pair the controller and pick the TV input.
+
+```bash
+❯ ansible-playbook -K steam.yml                          # installs Steam, gamescope, Radeon Vulkan, session
+❯ ansible-playbook -K steam.yml -e steam_autologin=true  # also autologin into the Steam session
+❯ ansible-playbook -K steam.yml -e steam_cec=true        # also install libcec for HDMI-CEC
+```
+
+Pick **Hyprland** or **Steam (gamescope)** from the SDDM session list. With autologin on, log out of the Steam session to reach the login screen and choose Hyprland for development.

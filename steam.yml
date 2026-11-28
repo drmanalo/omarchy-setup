@@ -1,0 +1,93 @@
+---
+#
+# Steam machine setup (e.g. Minisforum UM790 Pro, Radeon 780M).
+# Runs against the [steam] inventory group over SSH, after bootstrap.yml:
+#
+#   ansible-playbook -K steam.yml
+#   ansible-playbook -K steam.yml -e steam_autologin=true   # boot straight into Steam
+#
+# AUR packages build via `makepkg`, which refuses to run as root.
+# AUR tasks become the dedicated "ansible" user (see bootstrap.yml).
+
+- name: Steam machine
+  hosts: steam
+  vars:
+    steam_autologin: false
+    steam_cec: false
+    steam_user: "{{ ansible_facts.env.USER }}"
+    steam_session: gamescope-session-steam
+    steam_packages:
+      - steam
+      - gamescope
+      - mangohud
+      - lib32-mangohud
+      - gamemode
+      - lib32-gamemode
+      - vulkan-radeon
+      - lib32-vulkan-radeon
+      - lib32-mesa
+      - protontricks
+    steam_aur_packages:
+      - gamescope-session-steam-git
+      - protonup-qt
+  tasks:
+    - name: Check for an AMD GPU
+      ansible.builtin.shell: "cat /sys/class/drm/card*/device/vendor"
+      register: gpu_vendors
+      changed_when: false
+
+    - name: Refuse to run without an AMD GPU
+      ansible.builtin.assert:
+        that: "'0x1002' in gpu_vendors.stdout"
+        fail_msg: "No AMD GPU found. steam.yml is meant for the Steam machine only."
+
+    - name: Enable the multilib repository
+      become: true
+      ansible.builtin.blockinfile:
+        path: /etc/pacman.conf
+        marker: "# {mark} ANSIBLE MANAGED: multilib"
+        block: |
+          [multilib]
+          Include = /etc/pacman.d/mirrorlist
+      register: multilib
+      when: "'[multilib]' not in lookup('ansible.builtin.file', '/etc/pacman.conf')"
+
+    - name: Install Steam and graphics packages
+      become: true
+      community.general.pacman:
+        name: "{{ steam_packages }}"
+        state: present
+        update_cache: true
+
+    - name: Install AUR packages (gamescope session, ProtonUp-Qt)
+      become: true
+      become_user: ansible
+      ansible.builtin.command: "yay -S --noconfirm --needed {{ steam_aur_packages | join(' ') }}"
+      changed_when: false
+
+    - name: Install libcec for HDMI-CEC TV control
+      become: true
+      community.general.pacman:
+        name: libcec
+        state: present
+      when: steam_cec | bool
+
+    - name: Autologin into the Steam session (separate SDDM drop-in)
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/sddm.conf.d/steam-session.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Autologin]
+          User={{ steam_user }}
+          Session={{ steam_session }}
+      when: steam_autologin | bool
+
+    - name: Remove Steam autologin drop-in when disabled
+      become: true
+      ansible.builtin.file:
+        path: /etc/sddm.conf.d/steam-session.conf
+        state: absent
+      when: not (steam_autologin | bool)

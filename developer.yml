@@ -4,7 +4,7 @@
 # AUR tasks become the dedicated "ansible" user (see bootstrap.yml)
 
 - name: AWS CLI
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   tasks:
     - name: Install aws-cli-v2
       become: true
@@ -14,7 +14,7 @@
         update_cache: true
 
 - name: kubectl
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   tasks:
     - name: Install kubectl
       become: true
@@ -24,7 +24,7 @@
         update_cache: true
 
 - name: minikube
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   tasks:
     - name: Install minikube
       become: true
@@ -34,7 +34,7 @@
         update_cache: true
 
 - name: Install IntelliJ IDEA Community
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   tasks:
     - name: Install intellij-idea-community-edition
       become: true
@@ -44,7 +44,7 @@
         update_cache: true
 
 - name: Install rootless Docker
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   tasks:
     - name: Install docker packages
       become: true
@@ -91,7 +91,7 @@
       changed_when: false
 
 - name: Install compiler and interpreter
-  hosts: localhost
+  hosts: "{{ target | default('localhost') }}"
   vars:
     mise_tools:
       - go@latest
