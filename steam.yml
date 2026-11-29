@@ -72,13 +72,63 @@
         state: present
       when: steam_cec | bool
 
-    - name: Autologin into the Steam session (separate SDDM drop-in)
+    - name: Install root helper to flip SDDM autologin
+      become: true
+      ansible.builtin.copy:
+        dest: /usr/local/bin/steam-session-set
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/usr/bin/bash
+          # Usage: steam-session-set gaming|desktop
+          conf=/etc/sddm.conf.d/steam-session.conf
+          case "$1" in
+            gaming)
+              printf '[Autologin]\nUser={{ steam_user }}\nSession={{ steam_session }}\n' > "$conf" ;;
+            desktop)
+              rm -f "$conf" ;;
+            *) echo "usage: $0 gaming|desktop" >&2; exit 1 ;;
+          esac
+
+    - name: Allow the user to run the helper without a password
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/steam-session
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+        content: |
+          {{ steam_user }} ALL=(root) NOPASSWD: /usr/local/bin/steam-session-set
+
+    # Called by steamos-session-select when Steam's "Switch to Desktop" is used.
+    # Without this hook it only runs `steam -shutdown`, and SDDM autologins
+    # straight back into Steam.
+    - name: Install the session-select hook for Switch to Desktop
+      become: true
+      ansible.builtin.copy:
+        dest: /usr/lib/os-session-select
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/usr/bin/bash
+          sudo -n /usr/local/bin/steam-session-set desktop
+          steam -shutdown
+          sleep 2
+          # Log out of the gamescope session so SDDM starts the desktop one.
+          loginctl terminate-session "${XDG_SESSION_ID:-self}" 2>/dev/null \
+            || pkill -u "$USER" gamescope
+
+    - name: Autologin into the Steam session
       become: true
       ansible.builtin.copy:
         dest: /etc/sddm.conf.d/steam-session.conf
         owner: root
         group: root
         mode: "0644"
+        force: false   # don't undo a "Switch to Desktop" on re-runs
         content: |
           [Autologin]
           User={{ steam_user }}
