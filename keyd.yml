@@ -36,10 +36,10 @@
 - name: Install bash autosuggestions
   hosts: "{{ target | default('localhost') }}"
   tasks:
-    - name: Install blesh
+    - name: Install blesh-git
       become: true
       become_user: ansible
-      command: "yay -S --noconfirm --needed blesh"
+      command: "yay -S --noconfirm --needed blesh-git"
       changed_when: false
 
     - name: Source ble.sh early in .bashrc
