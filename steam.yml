@@ -14,6 +14,7 @@
   vars:
     steam_autologin: false
     steam_cec: false
+    steam_xbox_bt: true   # BlueZ tweaks for Xbox controllers over Bluetooth
     steam_user: "{{ ansible_facts.env.USER }}"
     steam_session: gamescope-session-steam
     steam_packages:
@@ -81,15 +82,19 @@
         mode: "0755"
         content: |
           #!/usr/bin/bash
-          # Usage: steam-session-set gaming|desktop
+          # Usage: steam-session-set gaming|desktop [--now]
           conf=/etc/sddm.conf.d/steam-session.conf
           case "$1" in
             gaming)
               printf '[Autologin]\nUser={{ steam_user }}\nSession={{ steam_session }}\n' > "$conf" ;;
             desktop)
               rm -f "$conf" ;;
-            *) echo "usage: $0 gaming|desktop" >&2; exit 1 ;;
+            *) echo "usage: $0 gaming|desktop [--now]" >&2; exit 1 ;;
           esac
+          if [[ $2 == --now ]]; then
+            # --no-block: restarting SDDM kills the calling session
+            systemctl --no-block restart sddm
+          fi
 
     - name: Allow the user to run the helper without a password
       become: true
@@ -114,12 +119,10 @@
         mode: "0755"
         content: |
           #!/usr/bin/bash
-          sudo -n /usr/local/bin/steam-session-set desktop
           steam -shutdown
           sleep 2
-          # Log out of the gamescope session so SDDM starts the desktop one.
-          loginctl terminate-session "${XDG_SESSION_ID:-self}" 2>/dev/null \
-            || pkill -u "$USER" gamescope
+          # Restart SDDM so it autologins into the desktop session
+          sudo -n /usr/local/bin/steam-session-set desktop --now
 
     - name: Autologin into the Steam session
       become: true
@@ -141,3 +144,43 @@
         path: /etc/sddm.conf.d/steam-session.conf
         state: absent
       when: not (steam_autologin | bool)
+
+    # Xbox Series controllers (firmware 5.x, Bluetooth LE) get stuck
+    # in a connect/disconnect loop. Values from xpadneo's TROUBLESHOOTING.md.
+    # Privacy=device can block pairing some unrelated devices: comment it out
+    # temporarily if a new device refuses to pair.
+    - name: Tune BlueZ for Xbox controllers
+      become: true
+      community.general.ini_file:
+        path: /etc/bluetooth/main.conf
+        section: "{{ item.section }}"
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+        mode: "0644"
+      loop:
+        - { section: General, option: JustWorksRepairing, value: confirm }
+        - { section: General, option: Privacy, value: device }
+        - { section: LE, option: MinConnectionInterval, value: "7" }
+        - { section: LE, option: MaxConnectionInterval, value: "9" }
+        - { section: LE, option: ConnectionLatency, value: "0" }
+        - { section: LE, option: ConnectionSupervisionTimeout, value: "200" }
+      when: steam_xbox_bt | bool
+      notify: Restart bluetooth
+
+    - name: Disable USB autosuspend for the Bluetooth adapter
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/btusb-autosuspend.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          options btusb enable_autosuspend=0
+      when: steam_xbox_bt | bool
+
+  handlers:
+    - name: Restart bluetooth
+      become: true
+      ansible.builtin.systemd:
+        name: bluetooth
+        state: restarted
