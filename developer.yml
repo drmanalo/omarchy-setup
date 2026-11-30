@@ -90,6 +90,37 @@
         XDG_RUNTIME_DIR: "/run/user/{{ lookup('pipe', 'id -u') }}"
       changed_when: false
 
+- name: Suspend when idle
+  hosts: "{{ target | default('localhost') }}"
+  vars:
+    idle_suspend: 1800   # seconds idle before suspend; 0 disables
+  tasks:
+    - name: Install hypridle
+      become: true
+      community.general.pacman:
+        name: hypridle
+        state: present
+      when: idle_suspend | int > 0
+
+    - name: Configure hypridle to suspend when idle
+      ansible.builtin.copy:
+        dest: "{{ ansible_facts.env.HOME }}/.config/hypr/hypridle.conf"
+        mode: "0644"
+        content: |
+          # Managed by omarchy-setup/developer.yml. Suspend only: Omarchy's
+          # shell already handles the screensaver and lock.
+          listener {
+              timeout = {{ idle_suspend | int }}
+              on-timeout = systemctl suspend
+          }
+      when: idle_suspend | int > 0
+
+    - name: "{{ 'Start' if idle_suspend | int > 0 else 'Stop starting' }} hypridle with Hyprland"
+      ansible.builtin.lineinfile:
+        path: "{{ ansible_facts.env.HOME }}/.config/hypr/autostart.lua"
+        line: 'o.launch_on_start("hypridle")'
+        state: "{{ 'present' if idle_suspend | int > 0 else 'absent' }}"
+
 - name: Install compiler and interpreter
   hosts: "{{ target | default('localhost') }}"
   vars:
