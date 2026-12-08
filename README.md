@@ -95,8 +95,10 @@ hl.config({
 
 
 ```
-hl.monitor({ output = "DP-3", mode = "3840x1600", position = "0x0", scale = omarchy_monitor_scale })
-hl.monitor({ output = "eDP-2", mode = "2560x1600", position = "3840x0", scale = omarchy_monitor_scale })
+-- Left (main): Dell U3824DW, landscape
+hl.monitor({ output = "HDMI-A-2", mode = "3840x1600@60", position = "0x0", scale = 1 })
+-- Right: Acer S271HL, portrait (transform 1 = 90°, use 3 if upside down)
+hl.monitor({ output = "HDMI-A-1", mode = "1920x1080@60", position = "3840x0", scale = 1, transform = 1 })
 ```
 
 **foot.ini**
